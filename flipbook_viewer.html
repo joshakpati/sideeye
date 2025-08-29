@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SIDEEYE — by Studio Damilare</title>
+  <meta name="description" content="SIDEEYE: a minimal, ad‑free flipbook viewer by Studio Damilare" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23161616'/%3E%3Ccircle cx='26' cy='30' r='12' fill='%23F4F3E9'/%3E%3Ccircle cx='29' cy='29' r='6' fill='%23F4EE14'/%3E%3C/svg%3E"/>
+
+  <!-- THEME -->
+  <style>
+    :root{
+      /* Brand palette from Josh */
+      --green: #31FF4D;   /* bright */
+      --yellow:#F4EE14;   /* neon */
+      --ow:    #F4F3E9;   /* off‑white */
+      --sg:    #D6D4C8;   /* soft grey */
+      --dg:    #18A03C;   /* deep green */
+      --nb:    #161616;   /* near‑black */
+      /* UI tokens */
+      --bg: var(--nb);
+      --panel:#0f1013;
+      --border:#23252c;
+      --ink: #f6f7f9;
+      --muted:#a3a6ad;
+      --accent: var(--yellow);
+      --radius: 16px;
+      --shadow: 0 10px 30px rgba(0,0,0,.45);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display","SF Pro Text", Segoe UI, Roboto, Helvetica, Arial, system-ui, sans-serif; display:grid; grid-template-rows:auto 1fr auto}
+    .visually-hidden{position:absolute!important; height:1px; width:1px; overflow:hidden; clip:rect(1px,1px,1px,1px); white-space:nowrap}
+
+    header{display:flex; align-items:center; gap:14px; padding:12px 16px; background:linear-gradient(180deg, rgba(255,255,255,.02), rgba(0,0,0,.18)); border-bottom:1px solid var(--border); backdrop-filter:saturate(140%) blur(8px)}
+    .dot{width:12px;height:12px;border-radius:999px;background:var(--accent); box-shadow:0 0 0 4px rgba(244,238,20,.15)}
+    .brand{font-weight:700; letter-spacing:.2px}
+    .sub{color:var(--muted); font-size:12px}
+    .spacer{flex:1}
+    .btn, label.btn{ display:inline-flex; align-items:center; gap:8px; padding:8px 12px; border-radius:12px; border:1px solid var(--border); background:#0f1216; color:var(--ink); cursor:pointer; font-weight:600; box-shadow:inset 0 0 0 0 rgba(0,0,0,0); transition:.2s}
+    .btn:hover, label.btn:hover{ box-shadow:inset 0 0 0 1px rgba(255,255,255,.06) }
+    .btn.primary{ background: linear-gradient(180deg, #111, #0b0b0b); border-color:#23272f }
+    .btn.accent{ background: var(--accent); color:#03140a; border-color:transparent }
+    input[type=file]{ display:none }
+
+    main{ display:grid; place-items:center; padding:16px }
+    #stage{ position:relative; width:min(1200px,96vw); height:min(86vh,920px); background:#0c0d10; border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden }
+    #flipbook{ width:calc(100% - 40px); height:calc(100% - 110px); margin:60px auto 50px; visibility:hidden }
+    .page{ background:#fff; width:100%; height:100%; display:grid; place-items:center }
+    .page canvas{ width:100%; height:100%; object-fit:contain }
+
+    #navBar{ position:absolute; left:14px; right:14px; bottom:14px; display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:12px; background:rgba(15,16,22,.78); border:1px solid var(--border); backdrop-filter: blur(8px) saturate(140%) }
+    #pageSlider{ flex:1 }
+    .counter{ font-variant-numeric: tabular-nums; color:var(--muted) }
+
+    #head{ position:absolute; left:14px; right:14px; top:14px; display:flex; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:12px; background:rgba(15,16,22,.55); border:1px solid var(--border); backdrop-filter: blur(8px) saturate(140%) }
+    #title{ font-weight:700; display:flex; align-items:center; gap:10px; line-height:1 }
+    #logoMark{ height:22px; transition:filter .2s ease, opacity .2s ease; image-rendering:auto }
+
+    #fallback{ position:absolute; inset:0; border:0; display:none }
+
+    footer{ padding:10px 14px; color:var(--muted); font-size:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; border-top:1px solid var(--border) }
+    .badge{ padding:4px 8px; border:1px solid var(--border); border-radius:999px }
+    .ok{ color:#9af9b4; background:rgba(49,255,77,.08) }
+    .err{ color:#ffb4b4; background:rgba(255,0,0,.06) }
+    #log{ white-space:pre-wrap; max-height:22vh; overflow:auto; padding:8px; color:#cbd5e1 }
+
+    ::-webkit-scrollbar{ width:10px; height:10px }
+    ::-webkit-scrollbar-thumb{ background:#22252c; border-radius:999px }
+    /* Start overlay */
+    #startOverlay{position:absolute; inset:0; display:grid; place-items:center; background:linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,.6));}
+    #startOverlay .wrap{display:grid; gap:18px; justify-items:center}
+    #startLogo{ max-width:min(520px, 70%); height:auto; filter: drop-shadow(0 10px 40px rgba(0,0,0,.5)); }
+    #startHint{ color:var(--sg); font-size:14px }
+
+    /* Page aesthetics */
+    .page{ position:relative; background:#fff; width:100%; height:100%; display:grid; place-items:center; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 25px rgba(0,0,0,.18); }
+    .page:before{ content:""; position:absolute; inset:auto 0 0 0; height:22px; background:radial-gradient(100% 60% at 50% 100%, rgba(0,0,0,.18), rgba(0,0,0,0)); pointer-events:none }
+    .page canvas{ width:100%; height:100%; object-fit:contain }
+
+  </style>
+</head>
+<body>
+  <header>
+    <div class="dot" aria-hidden="true"></div>
+    <div>
+      <div class="brand">SIDEEYE</div>
+      <div class="sub">by Studio Damilare</div>
+    </div>
+    <span class="spacer"></span>
+    <label class="btn" for="pdfInput">Upload PDF</label>
+    <button class="btn" id="selftest">Self‑Test</button>
+  </header>
+
+  <main>
+    <div id="stage" role="region" aria-label="SIDEEYE stage">
+      <div id="head">
+        <div id="title">
+          <img id="logoMark" src="sideeye logo white.png" alt="SIDEEYE logo" onerror="this.style.display='none'"/>
+          <span>No document loaded</span>
+        </div>
+        <div class="sub">Tip: drag & drop a PDF into this window</div>
+      </div>
+        <div class="sub">Tip: drag & drop a PDF into this window</div>
+      </div>
+      <div id="flipbook" aria-label="Flipbook"></div>
+      <div id="startOverlay" aria-hidden="false">
+        <div class="wrap">
+          <img id="startLogo" src="sideeye full logo white.png" alt="SIDEEYE" onerror="this.style.display='none'"/>
+          <div id="startHint">Drop a PDF here or use <strong>Upload PDF</strong>.</div>
+        </div>
+      </div>
+      <iframe id="fallback" title="PDF Fallback Viewer"></iframe>
+
+      <div id="navBar" aria-label="Navigation Bar">
+        <button class="btn primary" id="prev" title="Previous (←)">⟵</button>
+        <div class="counter"><span id="pageNo">1</span>/<span id="pageCount">1</span></div>
+        <input id="pageSlider" type="range" min="1" max="1" value="1" />
+        <button class="btn primary" id="next" title="Next (→)">⟶</button>
+        <input class="btn" id="goto" type="number" min="1" value="1" title="Go to page" />
+        <button class="btn" id="goBtn" title="Go">Go</button>
+      </div>
+    </div>
+    <input id="pdfInput" type="file" accept="application/pdf" />
+  </main>
+
+  <footer>
+    <span class="badge" id="jq-badge">jQuery: …</span>
+    <span class="badge" id="turn-badge">turn.js: …</span>
+    <span class="badge" id="pdf-badge">PDF.js: …</span>
+    <span class="badge" style="background:var(--yellow); color:#03140a; border-color:transparent">Minimal • Ad‑Free</span>
+    <span class="badge">Written by James (ChatGPT) • Owned by Studio Aminare</span>
+  </footer>
+  <div id="log"></div>
+
+  <script>
+    // Diagnostics & badges
+    const logEl = document.getElementById('log');
+    const titleEl = document.getElementById('title').querySelector('span');
+    const startOverlay = document.getElementById('startOverlay');
+    const logoMark = document.getElementById('logoMark');
+    if (logoMark){
+      logoMark.addEventListener('mouseenter', ()=>{ logoMark.src = 'sideeye logo yellow.png'; });
+      logoMark.addEventListener('mouseleave', ()=>{ logoMark.src = 'sideeye logo white.png'; });
+    }
+    function log(msg, level='info'){ const tag= level==='error'?'ERROR':level==='warn'?'WARN':'INFO'; logEl.textContent += `[${tag}] ${msg}\n`; }
+    function setBadge(id, ok, label){ const el=document.getElementById(id); el.textContent = label + (ok?' ✓':' ✕'); el.classList.toggle('ok', ok); el.classList.toggle('err', !ok); }
+
+    async function loadScriptAny(urls){
+      for (const url of urls){
+        try{ await new Promise((res, rej)=>{ const s=document.createElement('script'); s.src=url; s.async=false; s.onload=res; s.onerror=()=>rej(new Error('load fail '+url)); document.head.appendChild(s); }); log('Loaded '+url); return true; }
+        catch(e){ log(e.message,'warn'); }
+      }
+      return false;
+    }
+
+    (async function boot(){
+      if (!window.jQuery){ await loadScriptAny([
+        'https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js',
+        'https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js',
+        'https://unpkg.com/jquery@3.7.1/dist/jquery.min.js'
+      ]); }
+      setBadge('jq-badge', !!window.jQuery, 'jQuery');
+
+      if (!(window.jQuery && $.fn.turn)){
+        await loadScriptAny([
+          'https://cdnjs.cloudflare.com/ajax/libs/turn.js/4.1.0/turn.min.js',
+          'https://cdn.jsdelivr.net/gh/blasten/turn.js@master/turn.min.js'
+        ]);
+      }
+      setBadge('turn-badge', !!(window.jQuery && $.fn.turn), 'turn.js');
+
+      if (!window.pdfjsLib){
+        await loadScriptAny([
+          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js',
+          'https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.min.js'
+        ]);
+      }
+      setBadge('pdf-badge', !!window.pdfjsLib, 'PDF.js');
+      if (window.pdfjsLib){
+        try{ pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.worker.min.js'; }catch(e){}
+      }
+
+      wireUI();
+      if (window.jQuery && $.fn.turn){ ensureFlipbook(); placeholderPages(); updateNavState(); } else { showFallbackMessage(); }
+    })();
+
+    function sizeForTurn(){ const r=document.getElementById('stage').getBoundingClientRect(); return { w:Math.max(420, Math.floor(r.width-40)), h:Math.max(320, Math.floor(r.height-110)) } }
+    function ensureFlipbook(){ const $b=$('#flipbook'); if ($b.data('initialized')) return; const {w,h}=sizeForTurn(); $b.turn({ width:w, height:h, autoCenter:true, elevation:50, display: matchMedia('(max-width: 900px)').matches?'single':'double' }); $b.css('visibility','visible'); $(window).on('resize',()=>{ const s=sizeForTurn(); try{$('#flipbook').turn('size', s.w, s.h);}catch(e){} }); $('#flipbook').on('click', function(e){ const off=$(this).offset(); const x=e.pageX-off.left; const w=$(this).width(); if (x<w*0.2) $('#flipbook').turn('previous'); else if (x>w*0.8) $('#flipbook').turn('next'); }); document.addEventListener('keydown', e=>{ if (e.key==='ArrowLeft') $('#flipbook').turn('previous'); if (e.key==='ArrowRight') $('#flipbook').turn('next'); }); $b.data('initialized', true); log('Flipbook ready.'); }
+    function makePage(txt){ const d=document.createElement('div'); d.className='page'; d.textContent=txt; return d; }
+    function placeholderPages(){ const $b=$('#flipbook'); if ($b.children().length) return; $b.append(makePage('Drop a PDF or use Upload →')); $b.append(makePage('Pages will appear here')); bindTurnEvents(); }
+    function bindTurnEvents(){ $('#flipbook').on('turning turned', (e,page)=>{ updateNavState(); }); }
+
+    function updateNavState(){ const $b=$('#flipbook'); let pages=1,page=1, ok=false; try{ ok=!!$b.data('initialized'); pages=$b.turn('pages'); page=$b.turn('page'); }catch(e){} document.getElementById('pageCount').textContent=pages||1; document.getElementById('pageNo').textContent=page||1; const slider=document.getElementById('pageSlider'); slider.max=pages||1; slider.value=page||1; slider.disabled=!ok; document.getElementById('prev').disabled=!ok||page<=1; document.getElementById('next').disabled=!ok||page>=pages; const goto=document.getElementById('goto'); goto.max=pages||1; goto.value=page||1; goto.disabled=!ok; }
+
+    function wireUI(){
+      const input=document.getElementById('pdfInput'); const prev=document.getElementById('prev'); const next=document.getElementById('next'); const goBtn=document.getElementById('goBtn'); const goto=document.getElementById('goto'); const slider=document.getElementById('pageSlider'); const stage=document.getElementById('stage');
+      prev.addEventListener('click', ()=>{ try{$('#flipbook').turn('previous');}finally{updateNavState();} });
+      next.addEventListener('click', ()=>{ try{$('#flipbook').turn('next');}finally{updateNavState();} });
+      goBtn.addEventListener('click', ()=>{ const n=parseInt(goto.value,10)||1; try{$('#flipbook').turn('page', n);}finally{updateNavState();} });
+      slider.addEventListener('input', ()=>{ const n=parseInt(slider.value,10)||1; try{$('#flipbook').turn('page', n);}finally{updateNavState();} });
+      ;['dragenter','dragover'].forEach(ev=>stage.addEventListener(ev,e=>{ e.preventDefault(); e.dataTransfer.dropEffect='copy'; }));
+      stage.addEventListener('drop', e=>{ e.preventDefault(); const f=e.dataTransfer.files?.[0]; if (f) handleFile(f); });
+      input.addEventListener('change', e=>{ const f=e.target.files?.[0]; if (f) handleFile(f); });
+      document.getElementById('selftest').addEventListener('click', runSelfTest);
+    }
+
+    async function handleFile(file){ if (file.type!=='application/pdf'){ log('Not a PDF.','warn'); return; } if (window.pdfjsLib && window.jQuery && $.fn.turn){ await renderToFlipbook(file); } else { openInFallback(file); } }
+
+    // UPDATED: build all pages first, then initialize turn.js for reliable multi‑page flipping
+    async function renderToFlipbook(file){
+      const buf=await file.arrayBuffer(); let pdf; try{ pdf=await pdfjsLib.getDocument({data:buf}).promise; }catch(err){ log('PDF load failed: '+(err?.message||err),'error'); openInFallback(file); return; }
+      const $b=$('#flipbook'); try{$b.turn('destroy');}catch(e){} $b.empty();
+      const cap=Math.min(pdf.numPages, 200);
+      const frag=document.createDocumentFragment();
+      for (let p=1;p<=cap;p++){
+        const page=await pdf.getPage(p); const viewport=page.getViewport({scale:1.5}); const canvas=document.createElement('canvas'); const ctx=canvas.getContext('2d'); canvas.width=viewport.width; canvas.height=viewport.height; await page.render({canvasContext:ctx, viewport}).promise; const wrap=document.createElement('div'); wrap.className='page'; wrap.appendChild(canvas); frag.appendChild(wrap);
+      }
+      if (cap%2===1){ frag.appendChild(makePage('')); }
+      $b[0].appendChild(frag);
+      ensureFlipbook(); bindTurnEvents(); updateNavState(); hideFallback(); titleEl.textContent = file.name; if (startOverlay) startOverlay.style.display='none'; log(`Loaded PDF: ${file.name} (${pdf.numPages} pages).`);
+    }
+
+    function openInFallback(file){ const url=URL.createObjectURL(file); const iframe=document.getElementById('fallback'); iframe.src=url; iframe.style.display='block'; try{$('#flipbook').turn('destroy');}catch(e){} $('#flipbook').empty().css('visibility','hidden'); updateNavState(); titleEl.textContent = file.name + ' (fallback viewer)'; if (startOverlay) startOverlay.style.display='none'; log('Using built‑in browser PDF viewer (fallback).'); }
+    function hideFallback(){ const iframe=document.getElementById('fallback'); iframe.style.display='none'; iframe.src='about:blank'; $('#flipbook').css('visibility','visible'); }
+
+    function runSelfTest(){ const r=[]; const hasJQ=!!(window.jQuery&&window.$); const hasTurn=hasJQ&&!!$.fn.turn; const hasPDF=!!window.pdfjsLib; r.push(['jQuery present',hasJQ]); r.push(['turn.js present',hasTurn]); r.push(['PDF.js present',hasPDF]); if (hasTurn){ try{ ensureFlipbook(); $('#flipbook').turn('destroy'); $('#flipbook').data('initialized', false); r.push(['turn.js init/destroy', true]); }catch(e){ r.push(['turn.js init/destroy', false]); } } const summary=r.map(([n,ok])=>`${ok?'✔':'✖'} ${n}`).join('\n'); log('Self‑Test results:\n'+summary); if (hasTurn){ $('#flipbook').empty(); ensureFlipbook(); placeholderPages(); hideFallback(); updateNavState(); } }
+    function showFallbackMessage(){ const fb=document.getElementById('fallback'); fb.style.display='block'; fb.src='about:blank'; log('turn.js not available — flip effect disabled. Upload a PDF to view in the built‑in viewer.','warn'); }
+  </script>
+
+  <!--
+    ==============================================================
+    DEPLOY (FREE): GitHub Pages
+    --------------------------------------------------------------
+    1) Create a GitHub repo named `side-eye` (or any name).
+    2) Put this single file in the repo as `index.html` + your logo PNGs.
+    3) On GitHub: Settings ▸ Pages ▸ Build from `Deploy from a branch` ▸ `main` ▸ `/root` ▸ Save.
+    4) Your site will be live at: https://<your-username>.github.io/<repo>/
+    5) Point your domain (e.g., sideeye.studiodamilare.com) via CNAME to <your-username>.github.io, then add the same domain under Pages ▸ Custom domain.
+  -->
+</body>
+</html>
